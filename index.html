@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AI Training" />
+  <title>AI Training</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    html, body { background: #0b0f19; color: #e5e7eb; -webkit-tap-highlight-color: transparent; }
+    * { -webkit-touch-callout: none; }
+    .no-select { user-select: none; }
+    .safe-top { padding-top: env(safe-area-inset-top); }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 14px 18px; border-radius: 14px; font-weight: 600;
+      transition: transform 80ms ease, background 120ms ease;
+      min-height: 52px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: #6366f1; color: white; }
+    .btn-primary:hover { background: #4f46e5; }
+    .btn-ghost { background: #1f2937; color: #e5e7eb; }
+    .btn-ghost:hover { background: #374151; }
+    .btn-danger { background: #7f1d1d; color: #fecaca; }
+    .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #1f2937; color: #9ca3af; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 18px; }
+    input, select, textarea {
+      background: #111827; border: 1px solid #374151; color: #e5e7eb;
+      border-radius: 10px; padding: 10px 12px; width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid #6366f1; border-color: #6366f1; }
+    .tab { flex:1; padding: 12px; text-align:center; color: #9ca3af; font-weight: 500; }
+    .tab.active { color: #e5e7eb; border-top: 2px solid #6366f1; }
+    .progress { height: 8px; background: #1f2937; border-radius: 999px; overflow: hidden; }
+    .progress > div { height: 100%; background: linear-gradient(90deg, #6366f1, #22d3ee); }
+    .heat { width: 14px; height: 14px; border-radius: 3px; }
+    /* Hide tailwind play banner */
+    .tailwind-play-banner { display:none !important; }
+  </style>
+</head>
+<body class="safe-top safe-bottom min-h-screen">
+  <div id="app"></div>
+
+  <script>
+  // =====================================================================
+  //  AI Training — single-file personal trainer app
+  //  Data flow:
+  //    - All user data lives in one JSON file on Google Drive (drive.file scope)
+  //    - localStorage holds a cached copy so the app works offline
+  //    - Cowork (Claude) edits the same Drive file to regenerate programs
+  //  No AI in the browser. The app is a logger + guided runner + analytics.
+  // =====================================================================
+
+  // ---------- Constants --------------------------------------------------
+  const DRIVE_FILE_NAME = 'ai-training.json';
+  const LS_CACHE = 'aiTraining.cache.v1';
+  const LS_CLIENT_ID = 'aiTraining.clientId';
+  const LS_FILE_ID = 'aiTraining.driveFileId';
+  const LS_TOKEN = 'aiTraining.accessToken';
+  const LS_TOKEN_EXP = 'aiTraining.tokenExpiresAt';
+  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+  // ---------- Default data (used on first launch, before Drive file exists)
+  const DEFAULT_PROFILE = {
+    name: 'Jacob',
+    age: 28,
+    height_cm: 180,
+    weight_kg: 75,
+    goals: ['hypertrophy', 'strength', 'conditioning', 'athleticism'],
+    equipment: ['yoga_mat', 'push_up_bars', 'ab_roller'],
+    incoming_equipment: ['pull_up_bar'],
+    limitations: {
+      flexibility: 'poor, needs work',
+      shoulders: 'tender — address with prehab, do not avoid'
+    },
+    preferences: {
+      days_per_week: 5,
+      session_minutes: 50
+    },
+    created_at: new Date().toISOString()
+  };
+
+  // Exercise library — curated bodyweight catalog.
+  // Fields: id, name, group (push/pull/legs/core/mobility/conditioning),
+  // level (1-5), equipment[], cues[], mistakes[], regression, progression, demo
+  const DEFAULT_LIBRARY = [
+    // ----- Mobility / Prehab -----
+    { id:'cat_cow', name:'Cat-Cow', group:'mobility', level:1, equipment:['yoga_mat'], cues:['Inhale arch, exhale round','Move through every vertebra','Keep elbows soft'], mistakes:['Rushing through reps','Only moving the lower back'], regression:null, progression:'thoracic_rotation', demo:'https://www.youtube.com/results?search_query=cat+cow+exercise' },
+    { id:'thoracic_rotation', name:'Quadruped Thoracic Rotation', group:'mobility', level:1, equipment:['yoga_mat'], cues:['Hand behind head','Rotate elbow to ceiling','Follow with eyes'], mistakes:['Rotating from the lumbar'], regression:'cat_cow', progression:'world_greatest_stretch', demo:'https://www.youtube.com/results?search_query=quadruped+thoracic+rotation' },
+    { id:'world_greatest_stretch', name:"World's Greatest Stretch", group:'mobility', level:2, equipment:['yoga_mat'], cues:['Long lunge','Opposite elbow to instep','Rotate and reach up'], mistakes:['Back knee collapsing','Rushing'], regression:'thoracic_rotation', progression:null, demo:'https://www.youtube.com/results?search_query=worlds+greatest+stretch' },
+    { id:'wall_slides', name:'Wall Slides (Shoulder Prehab)', group:'mobility', level:1, equipment:[], cues:['Low back flat on wall','Elbows and wrists touch wall','Slide up without shrugging'], mistakes:['Shrugging traps','Arching lower back'], regression:null, progression:'ytw_raises', demo:'https://www.youtube.com/results?search_query=wall+slides+shoulder' },
+    { id:'ytw_raises', name:'Prone Y-T-W Raises', group:'mobility', level:2, equipment:['yoga_mat'], cues:['Thumbs up','Squeeze shoulder blades down and together','Small pause at top'], mistakes:['Using momentum','Shrugging'], regression:'wall_slides', progression:null, demo:'https://www.youtube.com/results?search_query=prone+Y+T+W+raises' },
+    { id:'scap_cars', name:'Scapular CARs', group:'mobility', level:1, equipment:[], cues:['Slow controlled circles','Full range','Stay tall'], mistakes:['Going too fast','Small range'], regression:null, progression:'scap_pushup', demo:'https://www.youtube.com/results?search_query=scapular+CARs' },
+    { id:'couch_stretch', name:'Couch Stretch', group:'mobility', level:2, equipment:['yoga_mat'], cues:['Back knee against wall','Squeeze glutes','Tall torso'], mistakes:['Arching lower back'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=couch+stretch' },
+    { id:'pigeon', name:'Pigeon Pose', group:'mobility', level:2, equipment:['yoga_mat'], cues:['Front shin as parallel as possible','Sink hips','Breathe'], mistakes:['Dumping weight on front knee'], regression:'figure_four', progression:null, demo:'https://www.youtube.com/results?search_query=pigeon+pose' },
+    { id:'figure_four', name:'Figure-Four Stretch', group:'mobility', level:1, equipment:['yoga_mat'], cues:['Ankle over opposite knee','Pull thigh in','Keep hips square'], mistakes:['Rounding lower back'], regression:null, progression:'pigeon', demo:'https://www.youtube.com/results?search_query=figure+four+stretch' },
+    { id:'90_90', name:'90/90 Hip Flow', group:'mobility', level:2, equipment:['yoga_mat'], cues:['Both knees 90°','Rotate with control','Tall torso'], mistakes:['Leaning back'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=90+90+hip+mobility' },
+    { id:'jefferson_curl', name:'Jefferson Curl (bodyweight)', group:'mobility', level:3, equipment:[], cues:['Round down one vertebra at a time','Unlock knees slightly','Reverse slowly'], mistakes:['Going heavy too soon','Bouncing'], regression:'forward_fold', progression:null, demo:'https://www.youtube.com/results?search_query=jefferson+curl+bodyweight' },
+    { id:'forward_fold', name:'Standing Forward Fold', group:'mobility', level:1, equipment:[], cues:['Soft knees','Let head hang','Breathe into hamstrings'], mistakes:['Locking knees and forcing it'], regression:null, progression:'jefferson_curl', demo:'https://www.youtube.com/results?search_query=standing+forward+fold' },
+    { id:'dead_hang', name:'Dead Hang', group:'mobility', level:2, equipment:['pull_up_bar'], cues:['Full extension','Active shoulders (slight retraction)','Breathe'], mistakes:['Fully passive and slumped'], regression:null, progression:'scap_pullup', demo:'https://www.youtube.com/results?search_query=dead+hang' },
+
+    // ----- Push -----
+    { id:'wall_pushup', name:'Wall Push-Up', group:'push', level:1, equipment:[], cues:['Straight body line','Elbows ~45°','Full range'], mistakes:['Flaring elbows wide'], regression:null, progression:'incline_pushup', demo:'https://www.youtube.com/results?search_query=wall+push+up' },
+    { id:'incline_pushup', name:'Incline Push-Up', group:'push', level:2, equipment:[], cues:['Body straight','Chest to surface','Squeeze glutes'], mistakes:['Hips sagging'], regression:'wall_pushup', progression:'pushup', demo:'https://www.youtube.com/results?search_query=incline+push+up' },
+    { id:'pushup', name:'Push-Up', group:'push', level:3, equipment:['yoga_mat'], cues:['Elbows ~45°','Body straight plank','Chest to floor'], mistakes:['Flared elbows','Sagging hips','Partial range'], regression:'incline_pushup', progression:'pushup_bars', demo:'https://www.youtube.com/results?search_query=push+up+form' },
+    { id:'pushup_bars', name:'Push-Up on Parallettes', group:'push', level:3, equipment:['push_up_bars','yoga_mat'], cues:['Deeper range','Wrists neutral','Body line tight'], mistakes:['Letting hips sag at depth'], regression:'pushup', progression:'archer_pushup', demo:'https://www.youtube.com/results?search_query=push+up+parallettes' },
+    { id:'diamond_pushup', name:'Diamond Push-Up', group:'push', level:3, equipment:['yoga_mat'], cues:['Hands form diamond','Elbows stay close','Chest to hands'], mistakes:['Elbows flare'], regression:'pushup', progression:'archer_pushup', demo:'https://www.youtube.com/results?search_query=diamond+push+up' },
+    { id:'archer_pushup', name:'Archer Push-Up', group:'push', level:4, equipment:['yoga_mat'], cues:['Shift weight to one arm','Opposite arm straight','Control descent'], mistakes:['Rushing','Twisting torso'], regression:'pushup_bars', progression:'one_arm_pushup_neg', demo:'https://www.youtube.com/results?search_query=archer+push+up' },
+    { id:'one_arm_pushup_neg', name:'One-Arm Push-Up Negatives', group:'push', level:5, equipment:['yoga_mat'], cues:['5s descent','Wide base legs','Brace hard'], mistakes:['Rushing the down phase'], regression:'archer_pushup', progression:null, demo:'https://www.youtube.com/results?search_query=one+arm+push+up+negative' },
+    { id:'pike_pushup', name:'Pike Push-Up', group:'push', level:3, equipment:['yoga_mat'], cues:['Hips high','Head between hands','Elbows track over wrists'], mistakes:['Not stacking shoulders'], regression:'incline_pushup', progression:'elevated_pike_pushup', demo:'https://www.youtube.com/results?search_query=pike+push+up' },
+    { id:'elevated_pike_pushup', name:'Elevated Pike Push-Up', group:'push', level:4, equipment:['yoga_mat'], cues:['Feet elevated','Vertical torso','Deep range'], mistakes:['Losing hollow body'], regression:'pike_pushup', progression:'hspu_neg', demo:'https://www.youtube.com/results?search_query=elevated+pike+push+up' },
+    { id:'hspu_neg', name:'Handstand Push-Up Negatives (wall)', group:'push', level:5, equipment:[], cues:['Slow descent 5s','Hollow body','Head taps gently'], mistakes:['Banana back'], regression:'elevated_pike_pushup', progression:null, demo:'https://www.youtube.com/results?search_query=handstand+push+up+negative' },
+    { id:'scap_pushup', name:'Scapular Push-Up', group:'push', level:2, equipment:['yoga_mat'], cues:['Protract and retract, no elbow bend','Slow','Full range'], mistakes:['Bending elbows'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=scapular+push+up' },
+
+    // ----- Pull (unlocks once pull-up bar arrives) -----
+    { id:'doorway_row', name:'Doorway Row (isometric)', group:'pull', level:2, equipment:[], cues:['Grip door frame','Lean back, pull chest to hands','Squeeze mid back'], mistakes:['Shrugging'], regression:null, progression:'towel_row', demo:'https://www.youtube.com/results?search_query=doorway+row+bodyweight' },
+    { id:'towel_row', name:'Towel Row (under a door)', group:'pull', level:2, equipment:[], cues:['Towel looped under closed door','Lean back with straight legs','Pull chest to door'], mistakes:['Rounding upper back'], regression:'doorway_row', progression:'inverted_row', demo:'https://www.youtube.com/results?search_query=towel+row+door' },
+    { id:'inverted_row', name:'Inverted Row', group:'pull', level:3, equipment:['pull_up_bar'], cues:['Body straight plank','Chest to bar','Squeeze shoulder blades'], mistakes:['Hips sagging'], regression:'towel_row', progression:'pullup_neg', demo:'https://www.youtube.com/results?search_query=inverted+row' },
+    { id:'scap_pullup', name:'Scapular Pull-Up', group:'pull', level:2, equipment:['pull_up_bar'], cues:['Arms straight','Pull shoulder blades down and together','Small controlled reps'], mistakes:['Bending elbows','Swinging'], regression:'dead_hang', progression:'pullup_neg', demo:'https://www.youtube.com/results?search_query=scapular+pull+up' },
+    { id:'pullup_neg', name:'Pull-Up Negatives', group:'pull', level:3, equipment:['pull_up_bar'], cues:['Jump to top','Lower in 5-8 seconds','Keep hollow body'], mistakes:['Dropping fast','Kipping'], regression:'scap_pullup', progression:'pullup', demo:'https://www.youtube.com/results?search_query=pull+up+negatives' },
+    { id:'pullup', name:'Pull-Up', group:'pull', level:4, equipment:['pull_up_bar'], cues:['Hollow body','Chin over bar','Control descent'], mistakes:['Kipping','Chicken-necking'], regression:'pullup_neg', progression:'archer_pullup', demo:'https://www.youtube.com/results?search_query=pull+up+form' },
+    { id:'chinup', name:'Chin-Up', group:'pull', level:4, equipment:['pull_up_bar'], cues:['Underhand grip','Chest to bar','Control descent'], mistakes:['Partial range'], regression:'pullup_neg', progression:'archer_pullup', demo:'https://www.youtube.com/results?search_query=chin+up' },
+    { id:'archer_pullup', name:'Archer Pull-Up', group:'pull', level:5, equipment:['pull_up_bar'], cues:['Pull to one side','Opposite arm straight','Slow'], mistakes:['Swinging'], regression:'pullup', progression:null, demo:'https://www.youtube.com/results?search_query=archer+pull+up' },
+
+    // ----- Legs -----
+    { id:'bodyweight_squat', name:'Bodyweight Squat', group:'legs', level:1, equipment:[], cues:['Feet shoulder width','Knees track over toes','Chest up, full depth'], mistakes:['Knees caving','Heels lifting'], regression:null, progression:'split_squat', demo:'https://www.youtube.com/results?search_query=bodyweight+squat' },
+    { id:'split_squat', name:'Split Squat', group:'legs', level:2, equipment:[], cues:['Long stance','Back knee just off floor','Torso upright'], mistakes:['Front knee collapsing'], regression:'bodyweight_squat', progression:'bulgarian_split_squat', demo:'https://www.youtube.com/results?search_query=split+squat' },
+    { id:'bulgarian_split_squat', name:'Bulgarian Split Squat (foot on low surface)', group:'legs', level:3, equipment:[], cues:['Rear foot elevated','Drop straight down','Front heel stays planted'], mistakes:['Torso too far forward'], regression:'split_squat', progression:'shrimp_squat', demo:'https://www.youtube.com/results?search_query=bulgarian+split+squat' },
+    { id:'pistol_assisted', name:'Assisted Pistol Squat', group:'legs', level:3, equipment:[], cues:['Hold onto doorframe','Full depth','Control descent'], mistakes:['Rushing'], regression:'split_squat', progression:'pistol_squat', demo:'https://www.youtube.com/results?search_query=assisted+pistol+squat' },
+    { id:'pistol_squat', name:'Pistol Squat', group:'legs', level:5, equipment:[], cues:['Straight leg forward','Full depth','Control'], mistakes:['Heel lifting','Knee valgus'], regression:'pistol_assisted', progression:null, demo:'https://www.youtube.com/results?search_query=pistol+squat' },
+    { id:'shrimp_squat', name:'Shrimp Squat', group:'legs', level:5, equipment:[], cues:['Hold back foot','Descend to knee tap','Balance'], mistakes:['Falling forward'], regression:'bulgarian_split_squat', progression:null, demo:'https://www.youtube.com/results?search_query=shrimp+squat' },
+    { id:'glute_bridge', name:'Glute Bridge', group:'legs', level:1, equipment:['yoga_mat'], cues:['Heels close to glutes','Drive through heels','Squeeze at top'], mistakes:['Overextending low back'], regression:null, progression:'single_leg_bridge', demo:'https://www.youtube.com/results?search_query=glute+bridge' },
+    { id:'single_leg_bridge', name:'Single-Leg Glute Bridge', group:'legs', level:3, equipment:['yoga_mat'], cues:['One leg extended','Hips level','Squeeze'], mistakes:['Hip drop'], regression:'glute_bridge', progression:null, demo:'https://www.youtube.com/results?search_query=single+leg+glute+bridge' },
+    { id:'calf_raise', name:'Calf Raise', group:'legs', level:1, equipment:[], cues:['Full range','Pause at top','Control descent'], mistakes:['Bouncing'], regression:null, progression:'single_leg_calf', demo:'https://www.youtube.com/results?search_query=calf+raise' },
+    { id:'single_leg_calf', name:'Single-Leg Calf Raise', group:'legs', level:3, equipment:[], cues:['One foot','Full range','Slow'], mistakes:['Using momentum'], regression:'calf_raise', progression:null, demo:'https://www.youtube.com/results?search_query=single+leg+calf+raise' },
+    { id:'nordic_neg', name:'Nordic Hamstring Negatives', group:'legs', level:4, equipment:['yoga_mat'], cues:['Anchor feet','Fall forward slowly','Catch with hands'], mistakes:['Hip flexing to cheat'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=nordic+hamstring+curl' },
+
+    // ----- Core -----
+    { id:'plank', name:'Plank', group:'core', level:1, equipment:['yoga_mat'], cues:['Straight line','Posterior pelvic tilt','Breathe'], mistakes:['Sagging hips','Holding breath'], regression:null, progression:'ab_wheel_knees', demo:'https://www.youtube.com/results?search_query=plank+form' },
+    { id:'side_plank', name:'Side Plank', group:'core', level:2, equipment:['yoga_mat'], cues:['Stack feet','Hips up','Neutral neck'], mistakes:['Hip drop'], regression:'plank', progression:null, demo:'https://www.youtube.com/results?search_query=side+plank' },
+    { id:'hollow_hold', name:'Hollow Hold', group:'core', level:2, equipment:['yoga_mat'], cues:['Low back pressed to floor','Legs and shoulders off ground','Breathe'], mistakes:['Low back arching'], regression:'dead_bug', progression:null, demo:'https://www.youtube.com/results?search_query=hollow+hold' },
+    { id:'dead_bug', name:'Dead Bug', group:'core', level:1, equipment:['yoga_mat'], cues:['Press low back down','Opposite arm/leg','Slow'], mistakes:['Arching lumbar'], regression:null, progression:'hollow_hold', demo:'https://www.youtube.com/results?search_query=dead+bug+exercise' },
+    { id:'bird_dog', name:'Bird Dog', group:'core', level:1, equipment:['yoga_mat'], cues:['Opposite arm and leg','Long spine','Pause'], mistakes:['Rotating hips'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=bird+dog+exercise' },
+    { id:'ab_wheel_knees', name:'Ab Wheel Roll-Out (knees)', group:'core', level:3, equipment:['ab_roller','yoga_mat'], cues:['Brace hard','Small range first','Slow return'], mistakes:['Lumbar arching'], regression:'plank', progression:'ab_wheel_standing_neg', demo:'https://www.youtube.com/results?search_query=ab+wheel+knees' },
+    { id:'ab_wheel_standing_neg', name:'Standing Ab Wheel Negatives', group:'core', level:5, equipment:['ab_roller'], cues:['Descend slowly','Maintain hollow','Walk hands back if needed'], mistakes:['Diving too fast'], regression:'ab_wheel_knees', progression:null, demo:'https://www.youtube.com/results?search_query=standing+ab+wheel' },
+    { id:'leg_raise', name:'Lying Leg Raise', group:'core', level:2, equipment:['yoga_mat'], cues:['Low back flat','Slow lower','Control'], mistakes:['Low back arching'], regression:'dead_bug', progression:'hanging_knee_raise', demo:'https://www.youtube.com/results?search_query=lying+leg+raise' },
+    { id:'hanging_knee_raise', name:'Hanging Knee Raise', group:'core', level:3, equipment:['pull_up_bar'], cues:['Dead hang start','Knees to chest','No swing'], mistakes:['Kipping'], regression:'leg_raise', progression:'hanging_leg_raise', demo:'https://www.youtube.com/results?search_query=hanging+knee+raise' },
+    { id:'hanging_leg_raise', name:'Hanging Leg Raise', group:'core', level:5, equipment:['pull_up_bar'], cues:['Straight legs','Toes to bar','Control'], mistakes:['Swinging'], regression:'hanging_knee_raise', progression:null, demo:'https://www.youtube.com/results?search_query=hanging+leg+raise' },
+
+    // ----- Conditioning -----
+    { id:'jumping_jacks', name:'Jumping Jacks', group:'conditioning', level:1, equipment:[], cues:['Full range','Soft landings','Steady pace'], mistakes:['Heavy heel strikes'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=jumping+jacks' },
+    { id:'mountain_climbers', name:'Mountain Climbers', group:'conditioning', level:2, equipment:['yoga_mat'], cues:['Hips low','Drive knee to chest','Brace core'], mistakes:['Hips bouncing up'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=mountain+climbers' },
+    { id:'burpee', name:'Burpee', group:'conditioning', level:3, equipment:[], cues:['Controlled down','Full plank','Jump explosive'], mistakes:['Sloppy plank'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=burpee' },
+    { id:'squat_jump', name:'Squat Jump', group:'conditioning', level:3, equipment:[], cues:['Soft landing','Full depth','Arms drive'], mistakes:['Landing stiff'], regression:'bodyweight_squat', progression:null, demo:'https://www.youtube.com/results?search_query=squat+jump' },
+    { id:'high_knees', name:'High Knees', group:'conditioning', level:2, equipment:[], cues:['Knees waist high','Quick cadence','Stay light'], mistakes:['Leaning back'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=high+knees' },
+    { id:'shadow_box', name:'Shadow Box', group:'conditioning', level:2, equipment:[], cues:['Stay loose','Move feet','Breathe'], mistakes:['Tense shoulders'], regression:null, progression:null, demo:'https://www.youtube.com/results?search_query=shadow+boxing' }
+  ];
+
+  // Default Phase 1 program (placeholder — Claude will replace with a proper
+  // ramp-up once we verify the app runs on tablet). 5 days/week, 4 weeks.
+  const DEFAULT_PROGRAM = {
+    id: 'phase-1-rampup',
+    name: 'Phase 1 — Ramp-Up (placeholder)',
+    description: 'Placeholder Phase 1. Will be replaced by Claude with a proper 3–4 week ramp-up.',
+    created_at: new Date().toISOString(),
+    weeks: 4,
+    schedule: [
+      { day: 1, label: 'Upper Push + Shoulder Prehab', blocks: [
+        { type:'prep', title:'Prep (6 min)', items:[
+          { exercise:'cat_cow', sets:1, reps:'8 slow', rest:0 },
+          { exercise:'scap_cars', sets:2, reps:'5 each direction', rest:0 },
+          { exercise:'wall_slides', sets:2, reps:10, rest:0 },
+          { exercise:'scap_pushup', sets:2, reps:8, rest:30 }
+        ]},
+        { type:'main', title:'Main (30 min)', items:[
+          { exercise:'incline_pushup', sets:4, reps:'8–12', rest:90 },
+          { exercise:'pike_pushup', sets:3, reps:'5–8', rest:90 },
+          { exercise:'diamond_pushup', sets:3, reps:'6–10', rest:90 }
+        ]},
+        { type:'accessory', title:'Accessory + Core (10 min)', items:[
+          { exercise:'ytw_raises', sets:3, reps:'10 each letter', rest:45 },
+          { exercise:'plank', sets:3, reps:'30s', rest:30 },
+          { exercise:'dead_bug', sets:3, reps:'8 each side', rest:30 }
+        ]}
+      ]},
+      { day: 2, label: 'Lower + Core', blocks: [
+        { type:'prep', title:'Prep (6 min)', items:[
+          { exercise:'90_90', sets:2, reps:'6 each side', rest:0 },
+          { exercise:'figure_four', sets:1, reps:'45s each side', rest:0 },
+          { exercise:'glute_bridge', sets:2, reps:15, rest:30 }
+        ]},
+        { type:'main', title:'Main (30 min)', items:[
+          { exercise:'bodyweight_squat', sets:4, reps:15, rest:60 },
+          { exercise:'split_squat', sets:3, reps:'10 each leg', rest:75 },
+          { exercise:'single_leg_bridge', sets:3, reps:'10 each side', rest:60 }
+        ]},
+        { type:'accessory', title:'Core (8 min)', items:[
+          { exercise:'ab_wheel_knees', sets:3, reps:'6–8', rest:60 },
+          { exercise:'side_plank', sets:2, reps:'30s each side', rest:30 }
+        ]}
+      ]},
+      { day: 3, label: 'Mobility Flow (active recovery)', blocks: [
+        { type:'flow', title:'Full-body mobility flow (35 min)', items:[
+          { exercise:'cat_cow', sets:2, reps:'10 slow', rest:0 },
+          { exercise:'world_greatest_stretch', sets:2, reps:'5 each side', rest:0 },
+          { exercise:'thoracic_rotation', sets:2, reps:'8 each side', rest:0 },
+          { exercise:'couch_stretch', sets:1, reps:'90s each side', rest:0 },
+          { exercise:'pigeon', sets:1, reps:'90s each side', rest:0 },
+          { exercise:'forward_fold', sets:2, reps:'60s', rest:0 },
+          { exercise:'ytw_raises', sets:3, reps:'10 each letter', rest:45 }
+        ]}
+      ]},
+      { day: 4, label: 'Upper Pull + Core', blocks: [
+        { type:'prep', title:'Prep (6 min)', items:[
+          { exercise:'scap_cars', sets:2, reps:'5 each direction', rest:0 },
+          { exercise:'wall_slides', sets:2, reps:10, rest:0 },
+          { exercise:'bird_dog', sets:2, reps:'8 each side', rest:30 }
+        ]},
+        { type:'main', title:'Main (30 min) — pre-bar', items:[
+          { exercise:'doorway_row', sets:4, reps:'20s hold', rest:60 },
+          { exercise:'towel_row', sets:4, reps:'8–12', rest:75 },
+          { exercise:'scap_pushup', sets:3, reps:12, rest:45 }
+        ]},
+        { type:'accessory', title:'Core (8 min)', items:[
+          { exercise:'hollow_hold', sets:3, reps:'20–30s', rest:45 },
+          { exercise:'leg_raise', sets:3, reps:'8–12', rest:45 }
+        ]}
+      ]},
+      { day: 5, label: 'Lower + Conditioning', blocks: [
+        { type:'prep', title:'Prep (5 min)', items:[
+          { exercise:'jumping_jacks', sets:1, reps:'60s', rest:0 },
+          { exercise:'90_90', sets:2, reps:'6 each side', rest:0 }
+        ]},
+        { type:'main', title:'Main (25 min)', items:[
+          { exercise:'split_squat', sets:3, reps:'10 each leg', rest:60 },
+          { exercise:'glute_bridge', sets:3, reps:15, rest:45 },
+          { exercise:'calf_raise', sets:3, reps:20, rest:45 }
+        ]},
+        { type:'conditioning', title:'Finisher — 3 rounds (12 min)', items:[
+          { exercise:'squat_jump', sets:3, reps:10, rest:30 },
+          { exercise:'mountain_climbers', sets:3, reps:'30s', rest:30 },
+          { exercise:'high_knees', sets:3, reps:'30s', rest:60 }
+        ]}
+      ]}
+    ]
+  };
+
+  // ---------- State & helpers -------------------------------------------
+  const state = {
+    profile: null,
+    library: [],
+    program: null,
+    sessions: [],
+    route: 'today',
+    workout: null, // active workout session state
+    driveReady: false,
+    lastSync: null
+  };
+
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
+  const el = (tag, attrs={}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k,v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v;
+      else if (k === 'onclick') e.addEventListener('click', v);
+      else if (k === 'oninput') e.addEventListener('input', v);
+      else if (k === 'onchange') e.addEventListener('change', v);
+      else if (k === 'style') Object.assign(e.style, v);
+      else e.setAttribute(k, v);
+    }
+    for (const kid of kids) {
+      if (kid == null || kid === false) continue;
+      e.append(kid.nodeType ? kid : document.createTextNode(kid));
+    }
+    return e;
+  };
+  const exerciseById = id => state.library.find(x => x.id === id) || null;
+  const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' });
+  const today = () => new Date().toISOString().slice(0,10);
+
+  function save() {
+    const data = {
+      profile: state.profile,
+      library: state.library,
+      program: state.program,
+      sessions: state.sessions,
+      meta: { last_saved: new Date().toISOString(), schema_version: 1 }
+    };
+    localStorage.setItem(LS_CACHE, JSON.stringify(data));
+    scheduleDriveSave();
+    return data;
+  }
+
+  function load() {
+    const raw = localStorage.getItem(LS_CACHE);
+    if (raw) {
+      try {
+        const data = JSON.parse(raw);
+        state.profile = data.profile || DEFAULT_PROFILE;
+        state.library = data.library && data.library.length ? data.library : DEFAULT_LIBRARY;
+        state.program = data.program || DEFAULT_PROGRAM;
+        state.sessions = data.sessions || [];
+        return;
+      } catch (e) { console.warn('Cache parse failed', e); }
+    }
+    state.profile = DEFAULT_PROFILE;
+    state.library = DEFAULT_LIBRARY;
+    state.program = DEFAULT_PROGRAM;
+    state.sessions = [];
+  }
+
+  // ---------- Google Drive sync -----------------------------------------
+  let tokenClient = null;
+  let saveTimer = null;
+
+  function getClientId() { return localStorage.getItem(LS_CLIENT_ID) || ''; }
+  function setClientId(v) { localStorage.setItem(LS_CLIENT_ID, v.trim()); }
+  function getToken() {
+    const t = localStorage.getItem(LS_TOKEN);
+    const exp = parseInt(localStorage.getItem(LS_TOKEN_EXP) || '0', 10);
+    if (!t || Date.now() > exp - 60000) return null;
+    return t;
+  }
+  function setToken(tok, expiresInSec) {
+    localStorage.setItem(LS_TOKEN, tok);
+    localStorage.setItem(LS_TOKEN_EXP, String(Date.now() + expiresInSec * 1000));
+  }
+  function clearToken() {
+    localStorage.removeItem(LS_TOKEN);
+    localStorage.removeItem(LS_TOKEN_EXP);
+  }
+
+  function initGoogle() {
+    const cid = getClientId();
+    if (!cid || !window.google || !window.google.accounts) return;
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: cid,
+      scope: DRIVE_SCOPE,
+      callback: (resp) => {
+        if (resp.error) { console.warn('OAuth error', resp); return; }
+        setToken(resp.access_token, resp.expires_in || 3600);
+        state.driveReady = true;
+        syncFromDrive().then(render);
+      }
+    });
+  }
+
+  function connectDrive() {
+    if (!tokenClient) initGoogle();
+    if (!tokenClient) { alert('Google library not ready yet. Try again in a moment.'); return; }
+    tokenClient.requestAccessToken({ prompt: '' });
+  }
+
+  async function driveFetch(url, opts={}) {
+    const token = getToken();
+    if (!token) throw new Error('Not signed in to Drive');
+    const headers = Object.assign({}, opts.headers || {}, { Authorization: `Bearer ${token}` });
+    const r = await fetch(url, Object.assign({}, opts, { headers }));
+    if (r.status === 401) { clearToken(); throw new Error('Drive auth expired'); }
+    return r;
+  }
+
+  async function findDriveFile() {
+    const cached = localStorage.getItem(LS_FILE_ID);
+    if (cached) return cached;
+    const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+    const r = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name)`);
+    const j = await r.json();
+    if (j.files && j.files[0]) {
+      localStorage.setItem(LS_FILE_ID, j.files[0].id);
+      return j.files[0].id;
+    }
+    return null;
+  }
+
+  async function syncFromDrive() {
+    try {
+      const id = await findDriveFile();
+      if (!id) { state.lastSync = 'no-file'; return; }
+      const r = await driveFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
+      if (!r.ok) throw new Error('download failed');
+      const data = await r.json();
+      // Merge: prefer Drive data as source of truth.
+      state.profile = data.profile || state.profile;
+      state.library = (data.library && data.library.length) ? data.library : state.library;
+      state.program = data.program || state.program;
+      state.sessions = data.sessions || state.sessions;
+      localStorage.setItem(LS_CACHE, JSON.stringify(data));
+      state.lastSync = new Date().toISOString();
+    } catch (e) {
+      console.warn('syncFromDrive failed', e);
+      state.lastSync = 'error';
+    }
+  }
+
+  function scheduleDriveSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveToDrive, 1500);
+  }
+
+  async function saveToDrive() {
+    if (!getToken()) return;
+    const body = JSON.stringify({
+      profile: state.profile,
+      library: state.library,
+      program: state.program,
+      sessions: state.sessions,
+      meta: { last_saved: new Date().toISOString(), schema_version: 1 }
+    }, null, 2);
+    let id = await findDriveFile();
+    try {
+      if (!id) {
+        // Create new file
+        const boundary = '-------314159265358979323846';
+        const delim = `\r\n--${boundary}\r\n`;
+        const closeDelim = `\r\n--${boundary}--`;
+        const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+        const multipart =
+          delim + 'Content-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(metadata) +
+          delim + 'Content-Type: application/json\r\n\r\n' + body + closeDelim;
+        const r = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+          method: 'POST',
+          headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body: multipart
+        });
+        const j = await r.json();
+        if (j.id) localStorage.setItem(LS_FILE_ID, j.id);
+      } else {
+        await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body
+        });
+      }
+      state.lastSync = new Date().toISOString();
+    } catch (e) {
+      console.warn('saveToDrive failed', e);
+      state.lastSync = 'error';
+    }
+  }
+
+  // ---------- Wake Lock (keep screen on during workouts) ----------------
+  let wakeLock = null;
+  async function requestWakeLock() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }
+    catch (e) { /* ignore */ }
+  }
+  function releaseWakeLock() { try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null; }
+
+  // ---------- Screens ---------------------------------------------------
+  function screenToday() {
+    const schedule = state.program?.schedule || [];
+    const idx = pickTodayDay();
+    const day = schedule[idx] || schedule[0];
+    const lastSession = state.sessions[state.sessions.length - 1];
+    const streak = computeStreak();
+
+    const root = el('div', { class: 'max-w-2xl mx-auto p-5 space-y-4' });
+    root.append(
+      el('div', { class: 'flex items-center justify-between' },
+        el('div', {},
+          el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Today'),
+          el('div', { class: 'text-2xl font-bold' }, day ? day.label : 'Rest day'),
+          el('div', { class: 'text-sm text-gray-400 mt-1' }, state.program?.name || 'No program loaded')
+        ),
+        el('div', { class: 'text-right' },
+          el('div', { class: 'text-3xl font-bold' }, String(streak)),
+          el('div', { class: 'text-xs text-gray-400 uppercase tracking-widest' }, 'day streak')
+        )
+      ),
+      day ? el('div', { class: 'card p-4 space-y-3' },
+        ...day.blocks.map(b => el('div', {},
+          el('div', { class: 'text-sm font-semibold text-gray-300 mb-1' }, b.title),
+          el('div', { class: 'text-sm text-gray-400' },
+            b.items.map(i => exerciseById(i.exercise)?.name || i.exercise).join(' · '))
+        ))
+      ) : null,
+      day ? el('button', {
+        class: 'btn btn-primary w-full text-lg',
+        onclick: () => startWorkout(day)
+      }, '▶  Start workout') : null,
+      el('div', { class: 'card p-4' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-gray-500 mb-2' }, 'Last session'),
+        lastSession
+          ? el('div', {},
+              el('div', { class: 'font-semibold' }, fmtDate(lastSession.date) + ' · ' + lastSession.day_label),
+              el('div', { class: 'text-sm text-gray-400 mt-1' },
+                `${lastSession.sets.length} sets logged · ${lastSession.duration_min || '?'} min`))
+          : el('div', { class: 'text-sm text-gray-400' }, 'No sessions yet — let\'s change that.')
+      )
+    );
+    return root;
+  }
+
+  function pickTodayDay() {
+    // naive: rotate through schedule based on # of sessions done
+    const schedule = state.program?.schedule || [];
+    if (!schedule.length) return 0;
+    return state.sessions.length % schedule.length;
+  }
+
+  function computeStreak() {
+    if (!state.sessions.length) return 0;
+    const days = new Set(state.sessions.map(s => s.date));
+    let streak = 0;
+    let cur = new Date();
+    while (days.has(cur.toISOString().slice(0,10))) {
+      streak++;
+      cur.setDate(cur.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function screenProgram() {
+    const schedule = state.program?.schedule || [];
+    const root = el('div', { class: 'max-w-3xl mx-auto p-5 space-y-4' });
+    root.append(
+      el('div', { class: 'flex items-center justify-between' },
+        el('div', {},
+          el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Program'),
+          el('div', { class: 'text-2xl font-bold' }, state.program?.name || 'No program'),
+          state.program?.description ? el('div', { class: 'text-sm text-gray-400 mt-1' }, state.program.description) : null
+        )
+      ),
+      ...schedule.map((d, i) => el('div', { class: 'card p-4' },
+        el('div', { class: 'flex items-center justify-between mb-2' },
+          el('div', { class: 'font-semibold' }, `Day ${d.day} · ${d.label}`),
+          el('button', { class: 'btn btn-ghost text-sm', onclick: () => startWorkout(d) }, 'Start')
+        ),
+        ...d.blocks.map(b => el('div', { class: 'mb-2' },
+          el('div', { class: 'text-xs uppercase tracking-wider text-gray-500' }, b.title),
+          el('ul', { class: 'text-sm text-gray-300 mt-1' },
+            ...b.items.map(it => el('li', { class: 'py-0.5' },
+              `• ${exerciseById(it.exercise)?.name || it.exercise} — ${it.sets}×${it.reps}${it.rest ? ` · ${it.rest}s rest` : ''}`
+            ))
+          )
+        ))
+      ))
+    );
+    return root;
+  }
+
+  function screenLibrary() {
+    const root = el('div', { class: 'max-w-3xl mx-auto p-5 space-y-3' });
+    const search = el('input', { placeholder: 'Search exercises...', oninput: (e) => filter(e.target.value) });
+    const list = el('div', { class: 'space-y-2' });
+
+    function render(items) {
+      list.innerHTML = '';
+      const groups = {};
+      for (const x of items) { (groups[x.group] ||= []).push(x); }
+      for (const g of ['mobility','push','pull','legs','core','conditioning']) {
+        if (!groups[g]) continue;
+        list.append(el('div', { class: 'text-xs uppercase tracking-widest text-gray-500 mt-3 mb-1' }, g));
+        for (const x of groups[g]) {
+          list.append(el('div', {
+            class: 'card p-3 cursor-pointer',
+            onclick: () => openExercise(x)
+          },
+            el('div', { class: 'flex justify-between items-center' },
+              el('div', {},
+                el('div', { class: 'font-semibold' }, x.name),
+                el('div', { class: 'text-xs text-gray-500 mt-0.5' }, x.cues.slice(0,2).join(' · '))
+              ),
+              el('div', { class: 'chip' }, 'L' + x.level)
+            )
+          ));
+        }
+      }
+    }
+    function filter(q) {
+      q = q.trim().toLowerCase();
+      render(state.library.filter(x =>
+        !q || x.name.toLowerCase().includes(q) || x.group.includes(q) || x.id.includes(q)));
+    }
+    render(state.library);
+    root.append(
+      el('div', { class: 'text-2xl font-bold' }, 'Exercise Library'),
+      search,
+      list
+    );
+    return root;
+  }
+
+  function openExercise(x) {
+    const modal = el('div', {
+      class: 'fixed inset-0 bg-black/70 z-40 flex items-end sm:items-center justify-center p-0 sm:p-6',
+      onclick: (e) => { if (e.target === e.currentTarget) modal.remove(); }
+    },
+      el('div', { class: 'card p-5 w-full max-w-lg max-h-[85vh] overflow-auto' },
+        el('div', { class: 'flex justify-between items-start mb-2' },
+          el('div', {},
+            el('div', { class: 'text-lg font-bold' }, x.name),
+            el('div', { class: 'text-xs text-gray-500 uppercase tracking-widest mt-0.5' }, `${x.group} · Level ${x.level}`)
+          ),
+          el('button', { class: 'btn btn-ghost text-sm', onclick: () => modal.remove() }, 'Close')
+        ),
+        el('div', { class: 'text-xs uppercase tracking-wider text-indigo-400 mt-3 mb-1' }, 'Cues'),
+        el('ul', { class: 'text-sm text-gray-300 list-disc pl-5 space-y-0.5' }, ...x.cues.map(c => el('li', {}, c))),
+        x.mistakes && x.mistakes.length ? el('div', { class: 'text-xs uppercase tracking-wider text-rose-400 mt-3 mb-1' }, 'Common mistakes') : null,
+        x.mistakes && x.mistakes.length ? el('ul', { class: 'text-sm text-gray-300 list-disc pl-5 space-y-0.5' }, ...x.mistakes.map(c => el('li', {}, c))) : null,
+        el('div', { class: 'flex gap-2 mt-4 text-sm' },
+          x.regression ? el('div', { class: 'chip' }, '← ' + (exerciseById(x.regression)?.name || x.regression)) : null,
+          x.progression ? el('div', { class: 'chip' }, (exerciseById(x.progression)?.name || x.progression) + ' →') : null
+        ),
+        x.demo ? el('a', { href: x.demo, target: '_blank', class: 'btn btn-ghost w-full mt-4' }, 'Watch demo ↗') : null
+      )
+    );
+    document.body.append(modal);
+  }
+
+  function screenAnalytics() {
+    const root = el('div', { class: 'max-w-3xl mx-auto p-5 space-y-4' });
+    const last30 = new Array(30).fill(0);
+    const dayIdx = d => {
+      const diff = Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
+      return 29 - diff;
+    };
+    for (const s of state.sessions) {
+      const i = dayIdx(s.date);
+      if (i >= 0 && i < 30) last30[i] += 1;
+    }
+    const heat = el('div', { class: 'flex gap-1 flex-wrap' });
+    for (const n of last30) {
+      const color = !n ? '#1f2937' : n===1 ? '#3730a3' : n===2 ? '#4f46e5' : '#22d3ee';
+      heat.append(el('div', { class: 'heat', style: { background: color } }));
+    }
+
+    // Per-muscle-group volume last 7 days
+    const groupVol = {};
+    const since = Date.now() - 7 * 86400000;
+    for (const s of state.sessions) {
+      if (new Date(s.date).getTime() < since) continue;
+      for (const set of s.sets) {
+        const ex = exerciseById(set.exercise);
+        if (!ex) continue;
+        groupVol[ex.group] = (groupVol[ex.group] || 0) + (set.reps || 0);
+      }
+    }
+    const groups = Object.keys(groupVol);
+    const max = Math.max(1, ...Object.values(groupVol));
+
+    const totalSets = state.sessions.reduce((n, s) => n + s.sets.length, 0);
+
+    root.append(
+      el('div', {},
+        el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Analytics'),
+        el('div', { class: 'text-2xl font-bold' }, 'How it\'s going')
+      ),
+      el('div', { class: 'card p-4' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-gray-500 mb-2' }, 'Last 30 days'),
+        heat,
+        el('div', { class: 'text-sm text-gray-400 mt-2' }, `${state.sessions.length} total sessions · ${totalSets} total sets`)
+      ),
+      el('div', { class: 'card p-4' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-gray-500 mb-2' }, 'Volume by group — last 7 days'),
+        groups.length ? el('div', { class: 'space-y-2' }, ...groups.map(g =>
+          el('div', {},
+            el('div', { class: 'flex justify-between text-xs text-gray-400 mb-1' },
+              el('span', {}, g), el('span', {}, String(groupVol[g]) + ' reps')),
+            el('div', { class: 'progress' }, el('div', { style: { width: (groupVol[g]/max*100) + '%' }}))
+          )
+        )) : el('div', { class: 'text-sm text-gray-400' }, 'Log some sets and this fills in.')
+      )
+    );
+    return root;
+  }
+
+  function screenSettings() {
+    const root = el('div', { class: 'max-w-2xl mx-auto p-5 space-y-4' });
+    const p = state.profile || DEFAULT_PROFILE;
+    const upd = (k, v) => { state.profile = { ...state.profile, [k]: v }; save(); };
+
+    root.append(
+      el('div', { class: 'text-2xl font-bold' }, 'Settings'),
+      el('div', { class: 'card p-4 space-y-3' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Profile'),
+        el('label', { class: 'block text-sm text-gray-400' }, 'Name',
+          el('input', { value: p.name || '', oninput: e => upd('name', e.target.value) })),
+        el('div', { class: 'grid grid-cols-3 gap-3' },
+          el('label', { class: 'text-sm text-gray-400' }, 'Age',
+            el('input', { type:'number', value: p.age || '', oninput: e => upd('age', +e.target.value) })),
+          el('label', { class: 'text-sm text-gray-400' }, 'Height (cm)',
+            el('input', { type:'number', value: p.height_cm || '', oninput: e => upd('height_cm', +e.target.value) })),
+          el('label', { class: 'text-sm text-gray-400' }, 'Weight (kg)',
+            el('input', { type:'number', value: p.weight_kg || '', oninput: e => upd('weight_kg', +e.target.value) }))
+        ),
+        el('label', { class: 'block text-sm text-gray-400' }, 'Days per week',
+          el('input', { type:'number', min:1, max:7, value: p.preferences?.days_per_week || 5,
+            oninput: e => { p.preferences = { ...(p.preferences||{}), days_per_week: +e.target.value }; save(); } }))
+      ),
+      el('div', { class: 'card p-4 space-y-3' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Google Drive sync'),
+        el('label', { class: 'block text-sm text-gray-400' }, 'OAuth Client ID',
+          el('input', { value: getClientId(),
+            oninput: e => setClientId(e.target.value),
+            placeholder: '1234-abc.apps.googleusercontent.com' })),
+        el('div', { class: 'flex gap-2' },
+          el('button', { class: 'btn btn-primary flex-1', onclick: () => { initGoogle(); connectDrive(); } },
+            getToken() ? 'Re-sync now' : 'Sign in with Google'),
+          el('button', { class: 'btn btn-ghost', onclick: async () => { await syncFromDrive(); render(); } }, 'Pull from Drive')
+        ),
+        el('div', { class: 'text-xs text-gray-500' },
+          state.lastSync === 'no-file' ? 'No Drive file yet — it will be created on first save.' :
+          state.lastSync === 'error' ? 'Last sync failed. Check console.' :
+          state.lastSync ? 'Last sync: ' + new Date(state.lastSync).toLocaleTimeString() : 'Not signed in yet.')
+      ),
+      el('div', { class: 'card p-4 space-y-3' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Data'),
+        el('div', { class: 'flex gap-2 flex-wrap' },
+          el('button', { class: 'btn btn-ghost', onclick: exportJson }, 'Export JSON'),
+          el('label', { class: 'btn btn-ghost cursor-pointer' }, 'Import JSON',
+            el('input', { type:'file', accept:'application/json', style: { display: 'none' }, onchange: importJson })),
+          el('button', { class: 'btn btn-danger', onclick: resetAll }, 'Reset local data')
+        ),
+        el('div', { class: 'text-xs text-gray-500' }, `Sessions logged: ${state.sessions.length}`)
+      )
+    );
+    return root;
+  }
+
+  function exportJson() {
+    const data = JSON.stringify({
+      profile: state.profile, library: state.library,
+      program: state.program, sessions: state.sessions,
+      meta: { exported_at: new Date().toISOString() }
+    }, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ai-training-' + today() + '.json';
+    a.click();
+  }
+
+  function importJson(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (d.profile) state.profile = d.profile;
+        if (d.library?.length) state.library = d.library;
+        if (d.program) state.program = d.program;
+        if (Array.isArray(d.sessions)) state.sessions = d.sessions;
+        save(); render();
+      } catch (err) { alert('Invalid JSON'); }
+    };
+    r.readAsText(f);
+  }
+
+  function resetAll() {
+    if (!confirm('Reset local data? Drive file is not touched.')) return;
+    localStorage.removeItem(LS_CACHE);
+    localStorage.removeItem(LS_FILE_ID);
+    load(); render();
+  }
+
+  // ---------- Workout Runner --------------------------------------------
+  function flattenDay(day) {
+    const list = [];
+    for (const b of day.blocks) {
+      for (const item of b.items) list.push({ block: b.title, ...item });
+    }
+    return list;
+  }
+
+  function startWorkout(day) {
+    state.workout = {
+      day_label: day.label,
+      started_at: new Date().toISOString(),
+      exercises: flattenDay(day),
+      cur: 0,
+      curSet: 1,
+      sets: [],
+      restSec: 0,
+      restTimer: null
+    };
+    requestWakeLock();
+    state.route = 'workout';
+    render();
+  }
+
+  function nextExercise() {
+    state.workout.cur++;
+    state.workout.curSet = 1;
+    stopRest();
+    if (state.workout.cur >= state.workout.exercises.length) finishWorkout();
+    else render();
+  }
+
+  function logSet(reps, rpe) {
+    const w = state.workout;
+    const item = w.exercises[w.cur];
+    w.sets.push({
+      exercise: item.exercise,
+      set: w.curSet,
+      reps: reps,
+      rpe: rpe,
+      logged_at: new Date().toISOString()
+    });
+    w.curSet++;
+    const totalSets = typeof item.sets === 'number' ? item.sets : 3;
+    if (w.curSet > totalSets) {
+      nextExercise();
+    } else {
+      startRest(item.rest || 60);
+      render();
+    }
+  }
+
+  function startRest(sec) {
+    stopRest();
+    state.workout.restSec = sec;
+    state.workout.restTimer = setInterval(() => {
+      state.workout.restSec--;
+      if (state.workout.restSec <= 0) stopRest();
+      updateRestDisplay();
+    }, 1000);
+    updateRestDisplay();
+  }
+  function stopRest() {
+    if (state.workout?.restTimer) clearInterval(state.workout.restTimer);
+    if (state.workout) { state.workout.restTimer = null; state.workout.restSec = 0; }
+    updateRestDisplay();
+  }
+  function updateRestDisplay() {
+    const d = $('#rest-display');
+    if (!d) return;
+    d.textContent = state.workout.restSec > 0 ? `Rest: ${state.workout.restSec}s` : 'Ready';
+  }
+
+  function finishWorkout() {
+    const w = state.workout;
+    const durMin = Math.max(1, Math.round((Date.now() - new Date(w.started_at).getTime()) / 60000));
+    state.sessions.push({
+      id: 'sess_' + Date.now(),
+      date: today(),
+      day_label: w.day_label,
+      started_at: w.started_at,
+      ended_at: new Date().toISOString(),
+      duration_min: durMin,
+      sets: w.sets,
+      notes: ''
+    });
+    state.workout = null;
+    releaseWakeLock();
+    state.route = 'today';
+    save();
+    render();
+    alert(`Workout logged. ${w.sets.length} sets · ${durMin} min. Nice work.`);
+  }
+
+  function screenWorkout() {
+    const w = state.workout;
+    if (!w) { state.route = 'today'; return screenToday(); }
+    const item = w.exercises[w.cur];
+    const ex = exerciseById(item.exercise);
+    const totalSets = typeof item.sets === 'number' ? item.sets : 3;
+
+    const root = el('div', { class: 'max-w-2xl mx-auto p-5 space-y-4' });
+    root.append(
+      el('div', { class: 'flex justify-between items-center' },
+        el('div', { class: 'text-xs uppercase tracking-widest text-gray-500' },
+          `Exercise ${w.cur+1}/${w.exercises.length} · ${item.block}`),
+        el('button', { class: 'btn btn-ghost text-sm', onclick: () => {
+          if (confirm('End workout early? Logged sets will be saved.')) finishWorkout();
+        }}, 'End')
+      ),
+      el('div', { class: 'card p-5 space-y-3' },
+        el('div', { class: 'text-2xl font-bold' }, ex?.name || item.exercise),
+        el('div', { class: 'text-sm text-gray-400' }, `Set ${w.curSet} of ${totalSets} · Target: ${item.reps} reps`),
+        el('div', { id: 'rest-display', class: 'text-3xl font-bold text-cyan-300 my-2' },
+          w.restSec > 0 ? `Rest: ${w.restSec}s` : 'Ready'),
+        ex ? el('div', {},
+          el('div', { class: 'text-xs uppercase tracking-wider text-indigo-400 mt-2 mb-1' }, 'Cues'),
+          el('ul', { class: 'text-sm text-gray-300 list-disc pl-5 space-y-0.5' }, ...ex.cues.map(c => el('li', {}, c)))
+        ) : null,
+        ex?.demo ? el('a', { href: ex.demo, target: '_blank', class: 'btn btn-ghost w-full text-sm' }, 'Watch demo ↗') : null
+      ),
+      logSetPanel(item, totalSets, w),
+      el('div', { class: 'flex gap-2' },
+        el('button', { class: 'btn btn-ghost flex-1', onclick: () => { stopRest(); nextExercise(); } }, 'Skip exercise →')
+      )
+    );
+    return root;
+  }
+
+  function logSetPanel(item, totalSets, w) {
+    const defaultReps = typeof item.reps === 'number' ? item.reps
+      : (parseInt(String(item.reps).match(/\d+/)?.[0] || '8', 10));
+    let reps = defaultReps;
+    let rpe = 7;
+    const repsInput = el('input', { type:'number', value: reps, oninput: e => reps = +e.target.value });
+    const rpeInput = el('input', { type:'number', min:1, max:10, value: rpe, oninput: e => rpe = +e.target.value });
+    return el('div', { class: 'card p-4 space-y-3' },
+      el('div', { class: 'text-xs uppercase tracking-widest text-gray-500' }, 'Log this set'),
+      el('div', { class: 'grid grid-cols-2 gap-3' },
+        el('label', { class: 'text-sm text-gray-400' }, 'Reps (or seconds)', repsInput),
+        el('label', { class: 'text-sm text-gray-400' }, 'RPE (1–10)', rpeInput)
+      ),
+      el('button', { class: 'btn btn-primary w-full text-lg', onclick: () => logSet(reps, rpe) },
+        `Log set ${w.curSet} ✓`)
+    );
+  }
+
+  // ---------- Render + router -------------------------------------------
+  function render() {
+    const app = $('#app');
+    app.innerHTML = '';
+    let view;
+    switch (state.route) {
+      case 'today': view = screenToday(); break;
+      case 'program': view = screenProgram(); break;
+      case 'workout': view = screenWorkout(); break;
+      case 'library': view = screenLibrary(); break;
+      case 'analytics': view = screenAnalytics(); break;
+      case 'settings': view = screenSettings(); break;
+      default: view = screenToday();
+    }
+    app.append(view);
+    if (state.route !== 'workout') app.append(tabbar());
+  }
+
+  function tabbar() {
+    const tabs = [
+      ['today','Today','🏠'], ['program','Program','📋'],
+      ['library','Library','📚'], ['analytics','Stats','📈'],
+      ['settings','Settings','⚙️']
+    ];
+    const bar = el('div', { class: 'fixed bottom-0 left-0 right-0 bg-gray-900/95 backdrop-blur border-t border-gray-800 flex safe-bottom no-select' });
+    for (const [id, label, icon] of tabs) {
+      bar.append(el('div', {
+        class: 'tab' + (state.route === id ? ' active' : ''),
+        onclick: () => { state.route = id; render(); }
+      },
+        el('div', { class: 'text-lg' }, icon),
+        el('div', { class: 'text-xs mt-0.5' }, label)
+      ));
+    }
+    return bar;
+  }
+
+  // ---------- Boot ------------------------------------------------------
+  load();
+  render();
+  // Retry Google init after the library loads
+  window.addEventListener('load', () => setTimeout(initGoogle, 500));
+  // Re-sync on visibility regain (lets me push updates from Cowork)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && getToken()) syncFromDrive().then(render);
+  });
+  </script>
+</body>
+</html>
