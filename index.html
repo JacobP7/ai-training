@@ -64,7 +64,11 @@
   const LS_FILE_ID = 'aiTraining.driveFileId';
   const LS_TOKEN = 'aiTraining.accessToken';
   const LS_TOKEN_EXP = 'aiTraining.tokenExpiresAt';
+  const LS_CONSENTED = 'aiTraining.hasConsented';
   const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  // OAuth Client ID is baked in — it's not a secret. Security comes from
+  // the Authorized JavaScript origins allowlist in Google Cloud.
+  const DEFAULT_CLIENT_ID = '970148655663-viovhdt8guhsa5i9d54lpsk5s4m67e7q.apps.googleusercontent.com';
 
   // ---------- Default data (used on first launch, before Drive file exists)
   const DEFAULT_PROFILE = {
@@ -320,7 +324,7 @@
   let tokenClient = null;
   let saveTimer = null;
 
-  function getClientId() { return localStorage.getItem(LS_CLIENT_ID) || ''; }
+  function getClientId() { return localStorage.getItem(LS_CLIENT_ID) || DEFAULT_CLIENT_ID || ''; }
   function setClientId(v) { localStorage.setItem(LS_CLIENT_ID, v.trim()); }
   function getToken() {
     const t = localStorage.getItem(LS_TOKEN);
@@ -346,15 +350,31 @@
       callback: (resp) => {
         if (resp.error) { console.warn('OAuth error', resp); return; }
         setToken(resp.access_token, resp.expires_in || 3600);
+        localStorage.setItem(LS_CONSENTED, '1');
         state.driveReady = true;
         syncFromDrive().then(render);
       }
     });
   }
 
-  function connectDrive() {
+  function connectDrive(opts = {}) {
     if (!tokenClient) initGoogle();
-    if (!tokenClient) { alert('Google library not ready yet. Try again in a moment.'); return; }
+    if (!tokenClient) {
+      if (!opts.silent) alert('Google library not ready yet. Try again in a moment.');
+      return;
+    }
+    // Silent retry if we've consented before; full consent prompt otherwise.
+    const hasConsented = localStorage.getItem(LS_CONSENTED) === '1';
+    tokenClient.requestAccessToken({ prompt: hasConsented ? '' : 'consent' });
+  }
+
+  // On every app load, if we already consented on this device and the token is
+  // stale, quietly refresh it in the background — no popup, no click needed.
+  function tryAutoConnect() {
+    if (!localStorage.getItem(LS_CONSENTED)) return; // first time needs a click
+    if (getToken()) { syncFromDrive().then(render); return; }
+    if (!tokenClient) initGoogle();
+    if (!tokenClient) return;
     tokenClient.requestAccessToken({ prompt: '' });
   }
 
@@ -698,10 +718,6 @@
       ),
       el('div', { class: 'card p-4 space-y-3' },
         el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Google Drive sync'),
-        el('label', { class: 'block text-sm text-gray-400' }, 'OAuth Client ID',
-          el('input', { value: getClientId(),
-            oninput: e => setClientId(e.target.value),
-            placeholder: '1234-abc.apps.googleusercontent.com' })),
         el('div', { class: 'flex gap-2' },
           el('button', { class: 'btn btn-primary flex-1', onclick: () => { initGoogle(); connectDrive(); } },
             getToken() ? 'Re-sync now' : 'Sign in with Google'),
@@ -710,7 +726,16 @@
         el('div', { class: 'text-xs text-gray-500' },
           state.lastSync === 'no-file' ? 'No Drive file yet — it will be created on first save.' :
           state.lastSync === 'error' ? 'Last sync failed. Check console.' :
-          state.lastSync ? 'Last sync: ' + new Date(state.lastSync).toLocaleTimeString() : 'Not signed in yet.')
+          state.lastSync ? 'Last sync: ' + new Date(state.lastSync).toLocaleTimeString() : 'Not signed in yet.'),
+        el('details', { class: 'text-xs text-gray-500' },
+          el('summary', { class: 'cursor-pointer' }, 'Advanced: override OAuth Client ID'),
+          el('div', { class: 'mt-2' },
+            el('input', { value: localStorage.getItem(LS_CLIENT_ID) || '',
+              oninput: e => setClientId(e.target.value),
+              placeholder: 'Leave blank to use default' }),
+            el('div', { class: 'mt-1' }, 'Only set this if you\'re rotating keys or running from a different Google project.')
+          )
+        )
       ),
       el('div', { class: 'card p-4 space-y-3' },
         el('div', { class: 'text-xs uppercase tracking-widest text-indigo-400' }, 'Data'),
@@ -915,6 +940,27 @@
   function render() {
     const app = $('#app');
     app.innerHTML = '';
+    // First-time sign-in banner. Auto-hides once consented — every future
+    // open of the app silently refreshes the token without any interaction.
+    const firstTime = !localStorage.getItem(LS_CONSENTED);
+    if (!getToken() && state.route !== 'workout') {
+      app.append(el('div', {
+        class: 'bg-indigo-600/20 border-b border-indigo-500/40 px-4 py-3 flex items-center justify-between gap-3'
+      },
+        el('div', { class: 'text-sm' },
+          el('div', { class: 'font-semibold text-indigo-200' },
+            firstTime ? 'Connect Google Drive (one-time)' : 'Reconnect Drive'),
+          el('div', { class: 'text-xs text-indigo-300/80' },
+            firstTime
+              ? 'One consent click, then every device auto-syncs from now on.'
+              : 'Refreshing your session…')
+        ),
+        el('button', {
+          class: 'btn btn-primary text-sm',
+          onclick: () => { initGoogle(); connectDrive(); }
+        }, firstTime ? 'Connect' : 'Reconnect')
+      ));
+    }
     let view;
     switch (state.route) {
       case 'today': view = screenToday(); break;
@@ -951,11 +997,18 @@
   // ---------- Boot ------------------------------------------------------
   load();
   render();
-  // Retry Google init after the library loads
-  window.addEventListener('load', () => setTimeout(initGoogle, 500));
-  // Re-sync on visibility regain (lets me push updates from Cowork)
+  // Initialize Google once the GIS script has loaded, then silently auto-connect
+  // if this device has consented before (otherwise the banner waits for a click).
+  window.addEventListener('load', () => setTimeout(() => {
+    initGoogle();
+    tryAutoConnect();
+  }, 500));
+  // Re-sync when the app returns to focus (this is how edits I make from Cowork
+  // show up on your device without any action on your part).
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && getToken()) syncFromDrive().then(render);
+    if (document.hidden) return;
+    if (getToken()) { syncFromDrive().then(render); }
+    else { tryAutoConnect(); }
   });
   </script>
 </body>
