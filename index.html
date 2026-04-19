@@ -379,9 +379,15 @@
 
   // On every app load, if we already consented on this device and the token is
   // stale, quietly refresh it in the background — no popup, no click needed.
+  async function ensureDriveFile() {
+    if (state.lastSync === 'no-file') { await saveToDrive(); }
+  }
   function tryAutoConnect() {
     if (!localStorage.getItem(LS_CONSENTED)) return; // first time needs a click
-    if (getToken()) { syncFromDrive().then(render); return; }
+    if (getToken()) {
+      syncFromDrive().then(ensureDriveFile).then(render);
+      return;
+    }
     if (!tokenClient) initGoogle();
     if (!tokenClient) return;
     tokenClient.requestAccessToken({ prompt: '' });
@@ -1016,7 +1022,7 @@
   // show up on your device without any action on your part).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (getToken()) { syncFromDrive().then(render); }
+    if (getToken()) { syncFromDrive().then(ensureDriveFile).then(render); }
     else { tryAutoConnect(); }
   });
   </script>
