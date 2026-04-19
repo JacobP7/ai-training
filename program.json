@@ -1,0 +1,390 @@
+{
+  "id": "phase-1-rampup",
+  "name": "Phase 1 — Ramp-Up",
+  "version": "1.0.0",
+  "description": "Four-week return-to-training ramp-up. Shoulder and thoracic prehab baked into every session. Progressive volume through weeks 1-3, harder variations in week 3, test/peak in week 4. Transitions to Phase 2 when your pull-up bar is installed.",
+  "created_at": "2026-04-19T00:00:00Z",
+  "phase": 1,
+  "weeks": 4,
+  "days_per_week": 5,
+  "target_rpe_by_week": [6.5, 7, 7.5, 8],
+  "notes_for_user": [
+    "Every session opens with a non-negotiable Prep block — your shoulders need this, no skipping.",
+    "RPE is 1–10. 7 = hard but ~2–3 reps left in the tank. 8 = ~1 rep left.",
+    "Rep ranges like '8–12' mean stop when form breaks or you hit the top of the range, whichever comes first.",
+    "Day C is active recovery — slow, breath-focused, zero intensity.",
+    "If a shoulder niggle appears, regress the variation, don't skip. Tell Claude at your next review.",
+    "Session 20 ends Phase 1. That's your cue to install the pull-up bar (if you haven't) and come back to Cowork for Phase 2."
+  ],
+  "schedule": [
+    {
+      "day": 1, "week": 1, "label": "W1 · Upper Push + Shoulder Prehab",
+      "blocks": [
+        { "type": "prep", "title": "Prep (6 min)", "items": [
+          { "exercise": "cat_cow", "sets": 1, "reps": "8 slow", "rest": 0 },
+          { "exercise": "scap_cars", "sets": 2, "reps": "5 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 10, "rest": 0 },
+          { "exercise": "scap_pushup", "sets": 2, "reps": 8, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (28 min · RPE 6–7)", "items": [
+          { "exercise": "incline_pushup", "sets": 3, "reps": "8–10", "rest": 90 },
+          { "exercise": "pike_pushup", "sets": 3, "reps": "5–6", "rest": 90 },
+          { "exercise": "diamond_pushup", "sets": 2, "reps": "6", "rest": 75 }
+        ]},
+        { "type": "accessory", "title": "Accessory + Core (10 min)", "items": [
+          { "exercise": "ytw_raises", "sets": 3, "reps": "8 each letter", "rest": 45 },
+          { "exercise": "plank", "sets": 2, "reps": "30s", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 2, "week": 1, "label": "W1 · Lower + Core",
+      "blocks": [
+        { "type": "prep", "title": "Prep (6 min)", "items": [
+          { "exercise": "90_90", "sets": 2, "reps": "6 each side", "rest": 0 },
+          { "exercise": "figure_four", "sets": 1, "reps": "45s each side", "rest": 0 },
+          { "exercise": "glute_bridge", "sets": 2, "reps": 12, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (28 min · RPE 6–7)", "items": [
+          { "exercise": "bodyweight_squat", "sets": 3, "reps": 12, "rest": 60 },
+          { "exercise": "split_squat", "sets": 3, "reps": "8 each leg", "rest": 75 },
+          { "exercise": "single_leg_bridge", "sets": 3, "reps": "8 each", "rest": 60 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "ab_wheel_knees", "sets": 3, "reps": 5, "rest": 60 },
+          { "exercise": "side_plank", "sets": 2, "reps": "25s each side", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 3, "week": 1, "label": "W1 · Mobility Flow (active recovery)",
+      "blocks": [
+        { "type": "flow", "title": "Full-body flow (40 min · slow, breathe)", "items": [
+          { "exercise": "cat_cow", "sets": 2, "reps": "10 slow", "rest": 0 },
+          { "exercise": "world_greatest_stretch", "sets": 2, "reps": "5 each side", "rest": 0 },
+          { "exercise": "thoracic_rotation", "sets": 2, "reps": "8 each side", "rest": 0 },
+          { "exercise": "couch_stretch", "sets": 1, "reps": "90s each side", "rest": 0 },
+          { "exercise": "pigeon", "sets": 1, "reps": "90s each side", "rest": 0 },
+          { "exercise": "90_90", "sets": 2, "reps": "6 each side", "rest": 0 },
+          { "exercise": "forward_fold", "sets": 2, "reps": "60s", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 12, "rest": 0 },
+          { "exercise": "ytw_raises", "sets": 2, "reps": "8 each letter", "rest": 0 }
+        ]}
+      ]
+    },
+    {
+      "day": 4, "week": 1, "label": "W1 · Upper Pull + Core (pre-bar)",
+      "blocks": [
+        { "type": "prep", "title": "Prep (6 min)", "items": [
+          { "exercise": "scap_cars", "sets": 2, "reps": "5 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 10, "rest": 0 },
+          { "exercise": "bird_dog", "sets": 2, "reps": "8 each side", "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (26 min · RPE 6–7)", "items": [
+          { "exercise": "doorway_row", "sets": 4, "reps": "20s hold", "rest": 60 },
+          { "exercise": "towel_row", "sets": 4, "reps": "8", "rest": 75 },
+          { "exercise": "scap_pushup", "sets": 3, "reps": 10, "rest": 45 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "hollow_hold", "sets": 3, "reps": "20s", "rest": 45 },
+          { "exercise": "leg_raise", "sets": 3, "reps": 8, "rest": 45 }
+        ]}
+      ]
+    },
+    {
+      "day": 5, "week": 1, "label": "W1 · Lower + Light Conditioning",
+      "blocks": [
+        { "type": "prep", "title": "Prep (5 min)", "items": [
+          { "exercise": "jumping_jacks", "sets": 1, "reps": "45s", "rest": 0 },
+          { "exercise": "90_90", "sets": 2, "reps": "6 each side", "rest": 0 }
+        ]},
+        { "type": "main", "title": "Main (22 min · RPE 7)", "items": [
+          { "exercise": "split_squat", "sets": 3, "reps": "8 each", "rest": 60 },
+          { "exercise": "glute_bridge", "sets": 3, "reps": 12, "rest": 45 },
+          { "exercise": "calf_raise", "sets": 3, "reps": 15, "rest": 45 }
+        ]},
+        { "type": "conditioning", "title": "Finisher — 2 rounds (10 min)", "items": [
+          { "exercise": "squat_jump", "sets": 2, "reps": 6, "rest": 30 },
+          { "exercise": "mountain_climbers", "sets": 2, "reps": "25s", "rest": 30 },
+          { "exercise": "high_knees", "sets": 2, "reps": "25s", "rest": 60 }
+        ]}
+      ]
+    },
+    {
+      "day": 1, "week": 2, "label": "W2 · Upper Push + Shoulder Prehab",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "cat_cow", "sets": 1, "reps": "10 slow", "rest": 0 },
+          { "exercise": "scap_cars", "sets": 2, "reps": "6 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 12, "rest": 0 },
+          { "exercise": "scap_pushup", "sets": 2, "reps": 10, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (30 min · RPE 7)", "items": [
+          { "exercise": "incline_pushup", "sets": 4, "reps": "8–12", "rest": 90 },
+          { "exercise": "pike_pushup", "sets": 3, "reps": "6–8", "rest": 90 },
+          { "exercise": "diamond_pushup", "sets": 3, "reps": "6–8", "rest": 75 }
+        ]},
+        { "type": "accessory", "title": "Accessory + Core (10 min)", "items": [
+          { "exercise": "ytw_raises", "sets": 3, "reps": "10 each letter", "rest": 45 },
+          { "exercise": "plank", "sets": 3, "reps": "30s", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 2, "week": 2, "label": "W2 · Lower + Core",
+      "blocks": [
+        { "type": "prep", "title": "Prep (6 min)", "items": [
+          { "exercise": "90_90", "sets": 2, "reps": "8 each side", "rest": 0 },
+          { "exercise": "figure_four", "sets": 1, "reps": "60s each side", "rest": 0 },
+          { "exercise": "glute_bridge", "sets": 2, "reps": 15, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (30 min · RPE 7)", "items": [
+          { "exercise": "bodyweight_squat", "sets": 4, "reps": 15, "rest": 60 },
+          { "exercise": "split_squat", "sets": 3, "reps": "10 each leg", "rest": 75 },
+          { "exercise": "single_leg_bridge", "sets": 3, "reps": "10 each", "rest": 60 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "ab_wheel_knees", "sets": 3, "reps": "6–8", "rest": 60 },
+          { "exercise": "side_plank", "sets": 3, "reps": "30s each side", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 3, "week": 2, "label": "W2 · Mobility Flow (active recovery)",
+      "blocks": [
+        { "type": "flow", "title": "Full-body flow (40 min · deeper holds)", "items": [
+          { "exercise": "cat_cow", "sets": 2, "reps": "10 slow", "rest": 0 },
+          { "exercise": "world_greatest_stretch", "sets": 2, "reps": "6 each side", "rest": 0 },
+          { "exercise": "thoracic_rotation", "sets": 2, "reps": "10 each side", "rest": 0 },
+          { "exercise": "couch_stretch", "sets": 1, "reps": "120s each side", "rest": 0 },
+          { "exercise": "pigeon", "sets": 1, "reps": "120s each side", "rest": 0 },
+          { "exercise": "90_90", "sets": 2, "reps": "8 each side", "rest": 0 },
+          { "exercise": "forward_fold", "sets": 2, "reps": "75s", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 15, "rest": 0 },
+          { "exercise": "ytw_raises", "sets": 3, "reps": "10 each letter", "rest": 0 }
+        ]}
+      ]
+    },
+    {
+      "day": 4, "week": 2, "label": "W2 · Upper Pull + Core (pre-bar)",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "scap_cars", "sets": 2, "reps": "6 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 12, "rest": 0 },
+          { "exercise": "bird_dog", "sets": 2, "reps": "10 each side", "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (28 min · RPE 7)", "items": [
+          { "exercise": "doorway_row", "sets": 4, "reps": "25s hold", "rest": 60 },
+          { "exercise": "towel_row", "sets": 4, "reps": "10", "rest": 75 },
+          { "exercise": "scap_pushup", "sets": 3, "reps": 12, "rest": 45 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "hollow_hold", "sets": 3, "reps": "25s", "rest": 45 },
+          { "exercise": "leg_raise", "sets": 3, "reps": 10, "rest": 45 }
+        ]}
+      ]
+    },
+    {
+      "day": 5, "week": 2, "label": "W2 · Lower + Conditioning",
+      "blocks": [
+        { "type": "prep", "title": "Prep (5 min)", "items": [
+          { "exercise": "jumping_jacks", "sets": 1, "reps": "60s", "rest": 0 },
+          { "exercise": "90_90", "sets": 2, "reps": "8 each side", "rest": 0 }
+        ]},
+        { "type": "main", "title": "Main (22 min · RPE 7)", "items": [
+          { "exercise": "split_squat", "sets": 3, "reps": "10 each", "rest": 60 },
+          { "exercise": "glute_bridge", "sets": 3, "reps": 15, "rest": 45 },
+          { "exercise": "calf_raise", "sets": 3, "reps": 20, "rest": 45 }
+        ]},
+        { "type": "conditioning", "title": "Finisher — 3 rounds (12 min)", "items": [
+          { "exercise": "squat_jump", "sets": 3, "reps": 8, "rest": 30 },
+          { "exercise": "mountain_climbers", "sets": 3, "reps": "30s", "rest": 30 },
+          { "exercise": "high_knees", "sets": 3, "reps": "30s", "rest": 60 }
+        ]}
+      ]
+    },
+    {
+      "day": 1, "week": 3, "label": "W3 · Upper Push — Harder Variations",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "cat_cow", "sets": 1, "reps": "10 slow", "rest": 0 },
+          { "exercise": "scap_cars", "sets": 2, "reps": "8 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 12, "rest": 0 },
+          { "exercise": "scap_pushup", "sets": 2, "reps": 12, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (30 min · RPE 7–8)", "items": [
+          { "exercise": "pushup", "sets": 4, "reps": "6–10", "rest": 90 },
+          { "exercise": "pike_pushup", "sets": 4, "reps": "8", "rest": 90 },
+          { "exercise": "pushup_bars", "sets": 3, "reps": "6–8", "rest": 75 }
+        ]},
+        { "type": "accessory", "title": "Accessory + Core (10 min)", "items": [
+          { "exercise": "ytw_raises", "sets": 3, "reps": "12 each letter", "rest": 45 },
+          { "exercise": "hollow_hold", "sets": 3, "reps": "30s", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 2, "week": 3, "label": "W3 · Lower — Unilateral Focus",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "90_90", "sets": 2, "reps": "8 each side", "rest": 0 },
+          { "exercise": "pigeon", "sets": 1, "reps": "60s each side", "rest": 0 },
+          { "exercise": "glute_bridge", "sets": 2, "reps": 15, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (32 min · RPE 7–8)", "items": [
+          { "exercise": "bulgarian_split_squat", "sets": 4, "reps": "8 each leg", "rest": 90 },
+          { "exercise": "pistol_assisted", "sets": 3, "reps": "5 each", "rest": 90 },
+          { "exercise": "single_leg_bridge", "sets": 3, "reps": "12 each", "rest": 60 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "ab_wheel_knees", "sets": 3, "reps": 8, "rest": 60 },
+          { "exercise": "side_plank", "sets": 3, "reps": "35s each side", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 3, "week": 3, "label": "W3 · Mobility Flow + Flexibility Test",
+      "blocks": [
+        { "type": "flow", "title": "Full-body flow (35 min)", "items": [
+          { "exercise": "cat_cow", "sets": 2, "reps": "10 slow", "rest": 0 },
+          { "exercise": "world_greatest_stretch", "sets": 2, "reps": "6 each side", "rest": 0 },
+          { "exercise": "thoracic_rotation", "sets": 2, "reps": "10 each side", "rest": 0 },
+          { "exercise": "couch_stretch", "sets": 1, "reps": "120s each side", "rest": 0 },
+          { "exercise": "pigeon", "sets": 1, "reps": "120s each side", "rest": 0 },
+          { "exercise": "jefferson_curl", "sets": 3, "reps": "5 slow", "rest": 30 },
+          { "exercise": "forward_fold", "sets": 2, "reps": "90s", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 3, "reps": 15, "rest": 0 }
+        ]}
+      ]
+    },
+    {
+      "day": 4, "week": 3, "label": "W3 · Upper Pull + Core (pre-bar)",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "scap_cars", "sets": 2, "reps": "8 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 15, "rest": 0 },
+          { "exercise": "bird_dog", "sets": 2, "reps": "10 each side", "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (28 min · RPE 7–8)", "items": [
+          { "exercise": "doorway_row", "sets": 4, "reps": "30s hold", "rest": 60 },
+          { "exercise": "towel_row", "sets": 5, "reps": "10–12", "rest": 75 },
+          { "exercise": "scap_pushup", "sets": 3, "reps": 15, "rest": 45 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "hollow_hold", "sets": 4, "reps": "30s", "rest": 45 },
+          { "exercise": "leg_raise", "sets": 3, "reps": 12, "rest": 45 }
+        ]}
+      ]
+    },
+    {
+      "day": 5, "week": 3, "label": "W3 · Lower + Conditioning",
+      "blocks": [
+        { "type": "prep", "title": "Prep (5 min)", "items": [
+          { "exercise": "jumping_jacks", "sets": 1, "reps": "60s", "rest": 0 },
+          { "exercise": "90_90", "sets": 2, "reps": "8 each side", "rest": 0 }
+        ]},
+        { "type": "main", "title": "Main (22 min · RPE 7–8)", "items": [
+          { "exercise": "bulgarian_split_squat", "sets": 3, "reps": "8 each", "rest": 75 },
+          { "exercise": "single_leg_bridge", "sets": 3, "reps": "10 each", "rest": 60 },
+          { "exercise": "single_leg_calf", "sets": 3, "reps": "12 each", "rest": 45 }
+        ]},
+        { "type": "conditioning", "title": "Finisher — 3 rounds (12 min)", "items": [
+          { "exercise": "burpee", "sets": 3, "reps": 8, "rest": 45 },
+          { "exercise": "mountain_climbers", "sets": 3, "reps": "35s", "rest": 30 },
+          { "exercise": "shadow_box", "sets": 3, "reps": "45s", "rest": 60 }
+        ]}
+      ]
+    },
+    {
+      "day": 1, "week": 4, "label": "W4 · Upper Push — Peak",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "cat_cow", "sets": 1, "reps": "10 slow", "rest": 0 },
+          { "exercise": "scap_cars", "sets": 2, "reps": "8 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 15, "rest": 0 },
+          { "exercise": "scap_pushup", "sets": 2, "reps": 12, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (32 min · RPE 8)", "items": [
+          { "exercise": "pushup_bars", "sets": 5, "reps": "6–10", "rest": 120 },
+          { "exercise": "elevated_pike_pushup", "sets": 4, "reps": "5–7", "rest": 120 },
+          { "exercise": "diamond_pushup", "sets": 3, "reps": "8–10", "rest": 90 }
+        ]},
+        { "type": "accessory", "title": "Accessory + Core (10 min)", "items": [
+          { "exercise": "ytw_raises", "sets": 3, "reps": "12 each letter", "rest": 45 },
+          { "exercise": "hollow_hold", "sets": 3, "reps": "35s", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 2, "week": 4, "label": "W4 · Lower — Peak Unilateral",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "90_90", "sets": 2, "reps": "8 each side", "rest": 0 },
+          { "exercise": "pigeon", "sets": 1, "reps": "60s each side", "rest": 0 },
+          { "exercise": "glute_bridge", "sets": 2, "reps": 15, "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (34 min · RPE 8)", "items": [
+          { "exercise": "bulgarian_split_squat", "sets": 5, "reps": "6–8 each", "rest": 120 },
+          { "exercise": "pistol_assisted", "sets": 4, "reps": "6 each", "rest": 90 },
+          { "exercise": "nordic_neg", "sets": 3, "reps": 5, "rest": 90 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "ab_wheel_knees", "sets": 4, "reps": 8, "rest": 60 },
+          { "exercise": "side_plank", "sets": 3, "reps": "40s each side", "rest": 30 }
+        ]}
+      ]
+    },
+    {
+      "day": 3, "week": 4, "label": "W4 · Mobility Flow + Baseline Re-Test",
+      "blocks": [
+        { "type": "flow", "title": "Full-body flow (35 min)", "items": [
+          { "exercise": "cat_cow", "sets": 2, "reps": "10 slow", "rest": 0 },
+          { "exercise": "world_greatest_stretch", "sets": 2, "reps": "6 each side", "rest": 0 },
+          { "exercise": "thoracic_rotation", "sets": 2, "reps": "10 each side", "rest": 0 },
+          { "exercise": "couch_stretch", "sets": 1, "reps": "120s each side", "rest": 0 },
+          { "exercise": "pigeon", "sets": 1, "reps": "120s each side", "rest": 0 },
+          { "exercise": "jefferson_curl", "sets": 3, "reps": "6 slow", "rest": 30 },
+          { "exercise": "forward_fold", "sets": 3, "reps": "90s", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 3, "reps": 15, "rest": 0 }
+        ]}
+      ]
+    },
+    {
+      "day": 4, "week": 4, "label": "W4 · Upper Pull — Peak (pre-bar)",
+      "blocks": [
+        { "type": "prep", "title": "Prep (7 min)", "items": [
+          { "exercise": "scap_cars", "sets": 2, "reps": "8 each direction", "rest": 0 },
+          { "exercise": "wall_slides", "sets": 2, "reps": 15, "rest": 0 },
+          { "exercise": "bird_dog", "sets": 2, "reps": "12 each side", "rest": 30 }
+        ]},
+        { "type": "main", "title": "Main (30 min · RPE 8)", "items": [
+          { "exercise": "doorway_row", "sets": 5, "reps": "30s hold", "rest": 60 },
+          { "exercise": "towel_row", "sets": 5, "reps": "12", "rest": 90 },
+          { "exercise": "scap_pushup", "sets": 4, "reps": 15, "rest": 45 }
+        ]},
+        { "type": "accessory", "title": "Core (10 min)", "items": [
+          { "exercise": "hollow_hold", "sets": 4, "reps": "35s", "rest": 45 },
+          { "exercise": "leg_raise", "sets": 4, "reps": 12, "rest": 45 }
+        ]}
+      ]
+    },
+    {
+      "day": 5, "week": 4, "label": "W4 · Deload + Light Conditioning (Phase 1 finish)",
+      "blocks": [
+        { "type": "prep", "title": "Prep (5 min)", "items": [
+          { "exercise": "jumping_jacks", "sets": 1, "reps": "45s", "rest": 0 },
+          { "exercise": "90_90", "sets": 2, "reps": "6 each side", "rest": 0 }
+        ]},
+        { "type": "main", "title": "Deload main (15 min · RPE 6)", "items": [
+          { "exercise": "split_squat", "sets": 2, "reps": "8 each", "rest": 60 },
+          { "exercise": "glute_bridge", "sets": 2, "reps": 12, "rest": 45 },
+          { "exercise": "scap_pushup", "sets": 2, "reps": 10, "rest": 45 }
+        ]},
+        { "type": "conditioning", "title": "Easy finisher (8 min)", "items": [
+          { "exercise": "shadow_box", "sets": 2, "reps": "60s", "rest": 45 },
+          { "exercise": "high_knees", "sets": 2, "reps": "30s", "rest": 60 }
+        ]}
+      ]
+    }
+  ]
+}

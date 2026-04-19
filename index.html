@@ -481,6 +481,24 @@
     }
   }
 
+  // ---------- Program updates from the repo -----------------------------
+  // Programs are versioned in git, fetched from same-origin /program.json.
+  // When the file's id or version differs from state.program, we replace
+  // the program (but keep the user's sessions, profile, and library).
+  async function checkProgramUpdate() {
+    try {
+      const r = await fetch('program.json?t=' + Date.now(), { cache: 'no-cache' });
+      if (!r.ok) return;
+      const remote = await r.json();
+      const cur = state.program || {};
+      const sameId = cur.id === remote.id;
+      const sameVer = (cur.version || '') === (remote.version || '');
+      if (sameId && sameVer) return;
+      state.program = remote;
+      save();
+    } catch (e) { console.warn('program.json fetch failed', e); }
+  }
+
   // ---------- Wake Lock (keep screen on during workouts) ----------------
   let wakeLock = null;
   async function requestWakeLock() {
@@ -1012,6 +1030,8 @@
   // ---------- Boot ------------------------------------------------------
   load();
   render();
+  // Check for a newer program in the repo on every load (async, non-blocking)
+  checkProgramUpdate().then(render);
   // Initialize Google once the GIS script has loaded, then silently auto-connect
   // if this device has consented before (otherwise the banner waits for a click).
   window.addEventListener('load', () => setTimeout(() => {
@@ -1022,8 +1042,10 @@
   // show up on your device without any action on your part).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (getToken()) { syncFromDrive().then(ensureDriveFile).then(render); }
-    else { tryAutoConnect(); }
+    checkProgramUpdate().then(() => {
+      if (getToken()) { syncFromDrive().then(ensureDriveFile).then(render); }
+      else { tryAutoConnect(); }
+    });
   });
   </script>
 </body>
