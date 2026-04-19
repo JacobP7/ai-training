@@ -350,9 +350,18 @@
       callback: (resp) => {
         if (resp.error) { console.warn('OAuth error', resp); return; }
         setToken(resp.access_token, resp.expires_in || 3600);
+        const firstConnect = !localStorage.getItem(LS_CONSENTED);
         localStorage.setItem(LS_CONSENTED, '1');
         state.driveReady = true;
-        syncFromDrive().then(render);
+        syncFromDrive().then(async () => {
+          // If Drive doesn't have our file yet, create it now with whatever
+          // data we have locally — so every signed-in device has a home file
+          // to read from even before the user has logged a single set.
+          if (state.lastSync === 'no-file') {
+            await saveToDrive();
+          }
+          render();
+        });
       }
     });
   }
